@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ducky Script to Arduino Keyboard Converter</title>
+
+<style>
+    body {
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        background: #f0f2f5;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+        color: #333;
+    }
+
+    h1 {
+        margin-bottom: 20px;
+        color: #4a90e2;
+    }
+
+    textarea {
+        width: 90%;
+        max-width: 800px;
+        padding: 10px;
+        margin-bottom: 10px;
+        border-radius: 8px;
+        border: 1px solid #ccc;
+        font-family: monospace;
+        font-size: 14px;
+        resize: vertical;
+    }
+
+    button {
+        padding: 10px 20px;
+        margin: 5px;
+        border: none;
+        border-radius: 8px;
+        background-color: #4a90e2;
+        color: #fff;
+        cursor: pointer;
+        font-weight: bold;
+    }
+
+    button:hover {
+        background-color: #357ab8;
+    }
+</style>
+</head>
+
+<body>
+<h1>Ducky Script → Arduino Keyboard.h</h1>
+
+<textarea id="duckyInput" rows="15" placeholder="Paste Ducky Script here..."></textarea>
+<button onclick="convert()">Convert</button>
+
+<h2>Arduino Output</h2>
+<textarea id="arduinoOutput" rows="20" readonly></textarea>
+<button onclick="download()">Download .ino</button>
+
+<script>
+const keyMap = {
+    "ENTER": "KEY_RETURN",
+    "GUI": "KEY_LEFT_GUI",
+    "WINDOWS": "KEY_LEFT_GUI",
+    "SHIFT": "KEY_LEFT_SHIFT",
+    "CTRL": "KEY_LEFT_CTRL",
+    "ALT": "KEY_LEFT_ALT",
+    "TAB": "KEY_TAB",
+    "ESC": "KEY_ESC",
+    "SPACE": "' '",
+    "UP": "KEY_UP_ARROW",
+    "DOWN": "KEY_DOWN_ARROW",
+    "LEFT": "KEY_LEFT_ARROW",
+    "RIGHT": "KEY_RIGHT_ARROW",
+    "DELETE": "KEY_DELETE",
+    "BACKSPACE": "KEY_BACKSPACE",
+    "F1": "KEY_F1",
+    "F2": "KEY_F2",
+    "F3": "KEY_F3",
+    "F4": "KEY_F4",
+    "F5": "KEY_F5",
+    "F6": "KEY_F6",
+    "F7": "KEY_F7",
+    "F8": "KEY_F8",
+    "F9": "KEY_F9",
+    "F10": "KEY_F10",
+    "F11": "KEY_F11",
+    "F12": "KEY_F12"
+};
+
+function convert() {
+    const input = document.getElementById("duckyInput").value.split("\n");
+
+    let output = [
+`#include <Keyboard.h>
+
+void setup() {
+  Keyboard.begin();
+  delay(1000);`
+    ];
+
+    input.forEach(line => {
+        line = line.trim();
+        if (!line) return;
+
+        const parts = line.split(" ");
+        const cmd = parts[0].toUpperCase();
+
+        if (cmd === "DELAY") {
+            output.push(`  delay(${parts[1]});`);
+        }
+        else if (cmd === "STRING") {
+            const text = parts.slice(1).join(" ").replace(/"/g, '\\"');
+            output.push(`  Keyboard.print("${text}");`);
+        }
+        else if (cmd === "REM") {
+            output.push(`  // ${parts.slice(1).join(" ")}`);
+        }
+        else {
+            parts.forEach(k => {
+                const key = keyMap[k.toUpperCase()] || `'${k.toLowerCase()}'`;
+                output.push(`  Keyboard.press(${key});`);
+            });
+            output.push("  delay(100);");
+            output.push("  Keyboard.releaseAll();");
+        }
+    });
+
+    output.push(`}
+
+void loop() {
+  // nothing here
+}`);
+
+    document.getElementById("arduinoOutput").value = output.join("\n");
+}
+
+function download() {
+    const blob = new Blob(
+        [document.getElementById("arduinoOutput").value],
+        { type: "text/plain" }
+    );
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "payload.ino";
+    a.click();
+}
+</script>
+</body>
+</html>
